@@ -3,6 +3,9 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { PDFDocument } from 'pdf-lib';
+import sharp from 'sharp';
+import keyManager from './geminiKeyManager.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,7 +35,7 @@ const GEMINI_VISION_CONFIG = {
   temperature: 0.1
 };
 
-const MODEL_FALLBACK = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const MODEL_FALLBACK = ['gemini-2.5-flash', 'gemini-1.5-pro'];
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -85,6 +88,10 @@ function parseGeminiJsonSafely(rawResponse) {
   throw new Error('Resposta do Gemini não pôde ser parseada como JSON');
 }
 
+/**
+ * Renderiza uma página do PDF como imagem usando canvas
+ * (usado apenas quando detectamos que há imagens/gráficos na questão)
+ */
 async function renderPdfPageToImageData(filePath, pageNum, scale = 2.0) {
   patchPdfjsForNode();
 
@@ -102,141 +109,24 @@ async function renderPdfPageToImageData(filePath, pageNum, scale = 2.0) {
   const width = Math.floor(viewport.width);
   const height = Math.floor(viewport.height);
 
-  const canvas = {
-    width,
-    height,
-    getContext: () => ({
-      fillRect: () => {},
-      clearRect: () => {},
-      getImageData: () => ({ data: new Uint8Array(width * height * 4) }),
-      putImageData: () => {},
-      createImageData: () => ({ data: new Uint8Array(width * height * 4) }),
-      setTransform: () => {},
-      drawImage: () => {},
-      save: () => {},
-      restore: () => {},
-      beginPath: () => {},
-      moveTo: () => {},
-      lineTo: () => {},
-      closePath: () => {},
-      stroke: () => {},
-      fill: () => {},
-      scale: () => {},
-      translate: () => {},
-      rotate: () => {},
-      arc: () => {},
-      fillText: () => {},
-      measureText: () => ({ width: 0 })
-    })
-  };
-
-  const canvasFactory = {
-    create: (w, h) => {
-      const pixelRatio = scale;
-      const pw = Math.floor(w * pixelRatio);
-      const ph = Math.floor(h * pixelRatio);
-      const ctx = canvas.getContext();
-      return {
-        canvas: {
-          width: pw,
-          height: ph,
-          getContext: () => ctx
-        },
-        width: pw,
-        height: ph
-      };
-    },
-    reset: () => {},
-    destroy: () => {}
-  };
+  // Usa canvas real do Node.js
+  const { createCanvas } = await import('canvas');
+  const canvas = createCanvas(width, height);
+  const context = canvas.getContext('2d');
 
   await page.render({
-    canvasContext: canvas.getContext(),
-    viewport,
-    canvasFactory
+    canvasContext: context,
+    viewport
   }).promise;
 
-  const { canvas: canvasObj } = canvasFactory.create(width, height);
-  const ctx = canvasObj.getContext('2d');
-
-  await page.render({
-    canvasContext: ctx,
-    viewport,
-    canvasFactory
-  }).promise;
-
-  const imageData = ctx.getImageData(0, 0, canvasObj.width, canvasObj.height);
+  // Extrai os dados da imagem
+  const imageData = context.getImageData(0, 0, width, height);
+  
   return {
     data: imageData.data,
-    width: canvasObj.width,
-    height: canvasObj.height
+    width,
+    height
   };
-}
-
-function imageDataToPngBase64(imageData, width, height) {
-  const zlib = require('zlib');
-
-  const pixels = imageData;
-  const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-
-  const crc32Table = (() => {
-    const t = new Int32Array(256);
-    for (let i = 0; i < 256; i++) {
-      let c = i;
-      for (let j = 0; j < 8; j++) {
-        c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      }
-      t[i] = c;
-    }
-    return t;
-  })();
-
-  function crc32(buf) {
-    let crc = 0xffffffff;
-    for (let i = 0; i < buf.length; i++) {
-      crc = crc32Table[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
-    }
-    return (crc ^ 0xffffffff) >>> 0;
-  }
-
-  function createChunk(type, data) {
-    const length = Buffer.alloc(4);
-    length.writeUInt32BE(data.length);
-    const typeBuffer = Buffer.from(type);
-    const crcData = Buffer.concat([typeBuffer, data]);
-    const crcValue = crc32(crcData);
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(crcValue);
-    return Buffer.concat([length, typeBuffer, data, crc]);
-  }
-
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 6;
-
-  const rawData = Buffer.alloc(height * (1 + width * 4));
-  for (let y = 0; y < height; y++) {
-    rawData[y * (1 + width * 4)] = 0;
-    for (let x = 0; x < width; x++) {
-      const idx = (y * width + x) * 4;
-      const outIdx = y * (1 + width * 4) + 1 + x * 4;
-      rawData[outIdx] = pixels[idx];
-      rawData[outIdx + 1] = pixels[idx + 1];
-      rawData[outIdx + 2] = pixels[idx + 2];
-      rawData[outIdx + 3] = pixels[idx + 3];
-    }
-  }
-
-  const deflated = zlib.deflateSync(rawData, { level: 9 });
-
-  const iend = Buffer.alloc(0);
-  const ihdrChunk = createChunk('IHDR', ihdr);
-  const idatChunk = createChunk('IDAT', deflated);
-  const iendChunk = createChunk('IEND', iend);
-
-  return Buffer.concat([pngSignature, ihdrChunk, idatChunk, iendChunk]).toString('base64');
 }
 
 async function extractTextFromPdfPage(filePath, pageNum) {
@@ -261,18 +151,85 @@ async function extractTextFromPdfPage(filePath, pageNum) {
   return items;
 }
 
-async function convertPdfPageToImage(filePath, pageNum, outputPath) {
-  return new Promise((resolve, reject) => {
-    const { exec } = require('child_process');
-    const cmd = `pdftoppm -png -f ${pageNum} -l ${pageNum} -r 150 "${filePath}" "${outputPath}"`;
-    exec(cmd, (err, stdout, stderr) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-      resolve(outputPath + `.${pageNum}.png`);
-    });
-  });
+/**
+ * Extrai uma página específica do PDF e salva como PDF separado
+ * @param {string} filePath - Caminho do PDF original
+ * @param {number} pageNum - Número da página (1-indexed)
+ * @param {string} outputPath - Caminho base para salvar o PDF da página
+ * @returns {Promise<string>} - Caminho do arquivo PDF criado
+ */
+async function extractPdfPage(filePath, pageNum, outputPath) {
+  try {
+    console.log(`[PDFExtract] Extraindo página ${pageNum} de ${filePath}...`);
+    
+    // Carrega o PDF original
+    const pdfBytes = fs.readFileSync(filePath);
+    const pdfDoc = await PDFDocument.load(pdfBytes);
+    
+    // Cria um novo documento PDF
+    const newPdfDoc = await PDFDocument.create();
+    
+    // Copia a página específica (pageNum é 1-indexed, mas copyPages usa 0-indexed)
+    const [copiedPage] = await newPdfDoc.copyPages(pdfDoc, [pageNum - 1]);
+    newPdfDoc.addPage(copiedPage);
+    
+    // Salva o novo PDF
+    const newPdfBytes = await newPdfDoc.save();
+    const outputFile = `${outputPath}_page_${pageNum}.pdf`;
+    fs.writeFileSync(outputFile, newPdfBytes);
+    
+    console.log(`[PDFExtract] ✓ Página ${pageNum} extraída: ${outputFile}`);
+    return outputFile;
+  } catch (err) {
+    console.error(`[PDFExtract] ✗ Erro ao extrair página ${pageNum}:`, err.message);
+    throw err;
+  }
+}
+
+/**
+ * Recorta uma região específica de uma imagem usando coordenadas percentuais
+ * @param {string} imagePath - Caminho da imagem original
+ * @param {object} coords - Coordenadas {x, y, width, height} em porcentagem (0-100)
+ * @param {string} outputPath - Caminho para salvar o recorte
+ * @returns {Promise<string>} - Caminho do arquivo recortado
+ */
+async function cropImageRegion(imagePath, coords, outputPath) {
+  try {
+    // Carrega a imagem para obter dimensões
+    const image = sharp(imagePath);
+    const metadata = await image.metadata();
+    
+    const imgWidth = metadata.width;
+    const imgHeight = metadata.height;
+    
+    // Converte porcentagens para pixels
+    const left = Math.round((coords.x / 100) * imgWidth);
+    const top = Math.round((coords.y / 100) * imgHeight);
+    const width = Math.round((coords.width / 100) * imgWidth);
+    const height = Math.round((coords.height / 100) * imgHeight);
+    
+    // Garante que as coordenadas estão dentro dos limites
+    const safeLeft = Math.max(0, Math.min(left, imgWidth - 1));
+    const safeTop = Math.max(0, Math.min(top, imgHeight - 1));
+    const safeWidth = Math.min(width, imgWidth - safeLeft);
+    const safeHeight = Math.min(height, imgHeight - safeTop);
+    
+    // Recorta a região
+    await sharp(imagePath)
+      .extract({
+        left: safeLeft,
+        top: safeTop,
+        width: safeWidth,
+        height: safeHeight
+      })
+      .toFile(outputPath);
+    
+    console.log(`[ImageCrop] Recorte salvo: ${outputPath} (${safeWidth}x${safeHeight}px)`);
+    return outputPath;
+  } catch (err) {
+    console.error(`[ImageCrop] Erro ao recortar: ${err.message}`);
+    throw err;
+  }
 }
 
 async function processPdfPageByPage(filePath, metadata, apiKey, fileId, onProgress) {
@@ -288,8 +245,8 @@ async function processPdfPageByPage(filePath, metadata, apiKey, fileId, onProgre
 
   const totalPages = pdfDoc.numPages;
   console.log(`[GeminiVision] Processando ${totalPages} páginas`);
+  console.log(`[GeminiVision] Chaves disponíveis: ${keyManager.getAvailableCount()}`);
 
-  const genAI = new GoogleGenerativeAI(apiKey);
   const allQuestions = [];
   const errors = [];
   let quotaExceeded = false;
@@ -300,73 +257,125 @@ async function processPdfPageByPage(filePath, metadata, apiKey, fileId, onProgre
     fs.mkdirSync(imagesDir, { recursive: true });
   }
 
+  const tempPdfDir = path.join(__dirname, '../../uploads/temp_pdfs');
+  if (!fs.existsSync(tempPdfDir)) {
+    fs.mkdirSync(tempPdfDir, { recursive: true });
+  }
+
+  // Salva progresso inicial
+  const progressFile = path.join(__dirname, `../../data/progress_${fileId}.json`);
+  const saveProgress = (page, status, error = null) => {
+    const progress = {
+      fileId,
+      fileName: path.basename(filePath),
+      page,
+      totalPages,
+      status,
+      questionsExtracted: allQuestions.length,
+      availableKeys: keyManager.getAvailableCount(),
+      error,
+      updatedAt: new Date().toISOString()
+    };
+    try {
+      fs.writeFileSync(progressFile, JSON.stringify(progress, null, 2));
+    } catch (err) {
+      console.error('[GeminiVision] Erro ao salvar progresso:', err.message);
+    }
+  };
+
+  saveProgress(0, 'started');
+
   for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
     if (quotaExceeded) {
       console.log(`[GeminiVision] Parando por quota exceeded. Página ${pageNum} não processada.`);
       for (let p = pageNum; p <= totalPages; p++) {
         errors.push({ page: p, error: 'Quota exceeded - parar antes de continuar' });
       }
+      saveProgress(pageNum - 1, 'quota_exceeded', 'Limite de API atingido');
+      break;
+    }
+
+    // Verifica se há chaves disponíveis
+    if (keyManager.getAvailableCount() === 0) {
+      console.error('[GeminiVision] Nenhuma chave disponível no momento');
+      saveProgress(pageNum - 1, 'no_keys_available', 'Todas as chaves bloqueadas ou indisponíveis');
+      quotaExceeded = true;
       break;
     }
 
     try {
-      let base64Image = null;
-      let text = null;
-      let useImage = false;
+      saveProgress(pageNum, 'processing');
 
-      console.log(`[GeminiVision] Extraindo texto da página ${pageNum}/${totalPages}...`);
-      text = await extractTextFromPdfPage(filePath, pageNum);
+      console.log(`[GeminiVision] Processando página ${pageNum}/${totalPages}...`);
+      
+      // Extrai a página como PDF separado
+      const pagePdfPath = path.join(tempPdfDir, `${baseName}_page_${pageNum}`);
+      const extractedPdfPath = await extractPdfPage(filePath, pageNum, pagePdfPath);
 
-      if (!text || text.trim().length < 50) {
-        console.log(`[GeminiVision] Página ${pageNum} sem texto suficiente, convertendo para imagem...`);
-        try {
-          const imagePath = path.join(imagesDir, `${baseName}_page_${pageNum}`);
-          await convertPdfPageToImage(filePath, pageNum, imagePath);
-          const fullImagePath = `${imagePath}.${pageNum}.png`;
-          if (fs.existsSync(fullImagePath)) {
-            const imageBuffer = fs.readFileSync(fullImagePath);
-            base64Image = imageBuffer.toString('base64');
-            useImage = true;
-            console.log(`[GeminiVision] Imagem salva: ${fullImagePath}`);
-          }
-        } catch (imgErr) {
-          console.error(`[GeminiVision] Conversão para imagem falhou: ${imgErr.message}`);
-        }
-      }
-
-      let prompt;
-      let contents;
-
-      if (useImage && base64Image) {
-        prompt = buildVisionPromptPage(pageNum, totalPages, metadata);
-        contents = [{
-          parts: [
-            { inlineData: { mimeType: 'image/png', data: base64Image } },
-            { text: prompt }
-          ]
-        }];
-        console.log(`[GeminiVision] Enviando página ${pageNum} como imagem ao Gemini...`);
-      } else {
-        prompt = buildVisionPromptPageText(pageNum, totalPages, metadata);
-        contents = [{
-          parts: [{ text: `${prompt}\n\nTEXTO DA PÁGINA:\n${text || 'Sem texto extraído'}` }]
-        }];
-        console.log(`[GeminiVision] Enviando página ${pageNum} como texto ao Gemini...`);
-      }
+      // Prepara o prompt
+      const prompt = buildVisionPromptPage(pageNum, totalPages, metadata);
 
       let result;
-      try {
-        result = await generateWithModelFallback(genAI, contents);
-      } catch (err) {
-        if (err?.message?.includes('429') || err?.status === 429) {
-          console.error(`[GeminiVision] QUOTA EXCEEDED na página ${pageNum}. Parando.`);
-          quotaExceeded = true;
-          for (let p = pageNum; p <= totalPages; p++) {
-            errors.push({ page: p, error: 'Quota exceeded' });
+      let currentKeyObj = null;
+      let keyId = null;
+      
+      // Tenta com rotação de chaves
+      const maxKeyRetries = Math.min(keyManager.getAvailableCount(), 3);
+      for (let keyRetry = 0; keyRetry < maxKeyRetries; keyRetry++) {
+        try {
+          // Obtém próxima chave disponível
+          currentKeyObj = keyManager.getNextKey();
+          if (!currentKeyObj) {
+            throw new Error('Nenhuma chave disponível');
           }
-          break;
+          
+          keyId = currentKeyObj.id;
+          const genAI = new GoogleGenerativeAI(currentKeyObj.key);
+          
+          console.log(`[GeminiVision] Tentativa ${keyRetry + 1}/${maxKeyRetries} com chave: ${currentKeyObj.name}`);
+          
+          // Faz upload do PDF da página para o Gemini
+          const pdfPart = await uploadFileToGemini(genAI, extractedPdfPath, 'application/pdf');
+          
+          const contents = [{
+            parts: [
+              pdfPart,
+              { text: prompt }
+            ]
+          }];
+          
+          console.log(`[GeminiVision] Enviando página ${pageNum} como PDF ao Gemini...`);
+          result = await generateWithModelFallback(genAI, contents, keyId);
+          break; // Sucesso, sai do loop
+          
+        } catch (err) {
+          const isRateLimit = err?.message?.includes('429') || err?.status === 429;
+          
+          if (isRateLimit) {
+            console.warn(`[GeminiVision] Rate limit na chave ${currentKeyObj?.name}, tentando próxima...`);
+            
+            // Se é a última tentativa e ainda tem rate limit, para tudo
+            if (keyRetry === maxKeyRetries - 1) {
+              console.error(`[GeminiVision] Todas as chaves atingiram rate limit`);
+              quotaExceeded = true;
+              for (let p = pageNum; p <= totalPages; p++) {
+                errors.push({ page: p, error: 'Quota exceeded' });
+              }
+              throw err;
+            }
+            
+            // Aguarda um pouco antes de tentar próxima chave
+            await sleep(1000);
+            continue;
+          }
+          
+          // Erro não relacionado a rate limit, propaga
+          throw err;
         }
-        throw err;
+      }
+      
+      if (!result) {
+        throw new Error('Falha ao obter resposta do Gemini após todas as tentativas');
       }
 
       const rawText = result?.response?.text?.() || '';
@@ -377,7 +386,14 @@ async function processPdfPageByPage(filePath, metadata, apiKey, fileId, onProgre
       } catch (err) {
         console.error(`[GeminiVision] Erro ao parsear página ${pageNum}:`, err.message);
         errors.push({ page: pageNum, error: err.message });
-        if (pageNum < totalPages) await sleep(2000);
+        saveProgress(pageNum, 'processing', `Erro ao parsear página ${pageNum}`);
+        
+        // Limpa arquivo temporário
+        try {
+          if (fs.existsSync(extractedPdfPath)) fs.unlinkSync(extractedPdfPath);
+        } catch {}
+        
+        if (pageNum < totalPages) await sleep(15000);
         continue;
       }
 
@@ -389,30 +405,125 @@ async function processPdfPageByPage(filePath, metadata, apiKey, fileId, onProgre
 
       console.log(`[GeminiVision] Página ${pageNum}: ${questions.length} questões`);
 
-      const imageUrl = useImage ? `/uploads/images/${baseName}_page_${pageNum}.${pageNum}.png` : null;
+      // Se alguma questão tem imagem, precisamos salvar a página como imagem também
+      const hasQuestionWithImage = questions.some(q => q.tem_imagem);
+      let pageImageUrl = null;
+
+      if (hasQuestionWithImage) {
+        console.log(`[GeminiVision] Questão com imagem detectada na página ${pageNum}, salvando página como imagem...`);
+        try {
+          // Renderiza a página como imagem para referência visual
+          const imageData = await renderPdfPageToImageData(filePath, pageNum, 2.0);
+          const pngBuffer = await sharp(Buffer.from(imageData.data), {
+            raw: {
+              width: imageData.width,
+              height: imageData.height,
+              channels: 4
+            }
+          }).png().toBuffer();
+          
+          const pageImagePath = path.join(imagesDir, `${baseName}_page_${pageNum}.png`);
+          fs.writeFileSync(pageImagePath, pngBuffer);
+          pageImageUrl = `/uploads/images/${baseName}_page_${pageNum}.png`;
+          
+          console.log(`[GeminiVision] ✓ Página ${pageNum} salva como imagem: ${pageImagePath}`);
+        } catch (imgErr) {
+          console.error(`[GeminiVision] ✗ Erro ao salvar página como imagem:`, imgErr.message);
+        }
+      }
 
       const pageQuestions = questions.map((q, i) => ({
         ...q,
         questao_idx: q.questao_idx || i + 1,
         numero_questao: q.numero_questao || q.questao_idx || i + 1,
-        imagemUrl: q.tem_imagem ? imageUrl : null,
+        imagemUrl: q.tem_imagem ? pageImageUrl : null,
+        descricao_imagem: q.descricao_imagem || null,
+        posicao_imagem: q.posicao_imagem || null,
+        coordenadas_imagem: q.coordenadas_imagem || null,
         pagina: pageNum
       }));
 
+      // Recorta imagens individuais se houver coordenadas E a página foi salva como imagem
+      if (pageImageUrl) {
+        for (let i = 0; i < pageQuestions.length; i++) {
+          const q = pageQuestions[i];
+          if (q.tem_imagem && q.coordenadas_imagem) {
+            try {
+              // Caminho da página completa
+              const fullPagePath = path.join(__dirname, '../../', pageImageUrl.replace(/^\//, ''));
+              
+              if (fs.existsSync(fullPagePath)) {
+                // Caminho para o recorte
+                const cropFileName = `${baseName}_page_${pageNum}_q${q.numero_questao}_crop.png`;
+                const cropPath = path.join(imagesDir, cropFileName);
+                
+                // Recorta a região
+                await cropImageRegion(fullPagePath, q.coordenadas_imagem, cropPath);
+                
+                // Atualiza a URL para o recorte
+                q.imagemUrl = `/uploads/images/${cropFileName}`;
+                q.imagemUrl_completa = pageImageUrl;
+                
+                console.log(`[GeminiVision] ✓ Recorte criado para questão ${q.numero_questao}: ${cropFileName}`);
+              }
+            } catch (cropErr) {
+              console.error(`[GeminiVision] ✗ Erro ao recortar questão ${q.numero_questao}:`, cropErr.message);
+              // Mantém a imagem da página completa em caso de erro
+            }
+          }
+        }
+      }
+
       allQuestions.push(...pageQuestions);
+      
+      // Salva progresso após cada página processada com sucesso
+      saveProgress(pageNum, 'processing');
 
       if (onProgress) {
         onProgress(pageNum, totalPages, pageQuestions);
       }
 
+      // Limpa arquivo PDF temporário
+      try {
+        if (fs.existsSync(extractedPdfPath)) {
+          fs.unlinkSync(extractedPdfPath);
+          console.log(`[GeminiVision] ✓ Arquivo temporário removido: ${extractedPdfPath}`);
+        }
+      } catch (cleanErr) {
+        console.warn(`[GeminiVision] ⚠️  Não foi possível remover arquivo temporário: ${cleanErr.message}`);
+      }
+
+      // Aguarda 15 segundos entre páginas para respeitar Free Tier (5 req/min)
       if (pageNum < totalPages) {
-        await sleep(2000);
+        console.log(`[GeminiVision] Aguardando 15s antes da próxima página...`);
+        await sleep(15000);
       }
     } catch (err) {
-      console.error(`[GeminiVision] Erro na página ${pageNum}:`, err.message);
+      console.error(`[GeminiVision] ✗ Erro na página ${pageNum}:`, err.message);
       errors.push({ page: pageNum, error: err.message });
+      saveProgress(pageNum, 'processing', `Erro na página ${pageNum}: ${err.message}`);
       if (pageNum < totalPages) await sleep(2000);
     }
+  }
+
+  // Salva progresso final
+  if (quotaExceeded) {
+    saveProgress(totalPages, 'quota_exceeded', 'Limite de API atingido');
+  } else {
+    saveProgress(totalPages, 'completed');
+  }
+
+  // Limpa diretório temporário
+  try {
+    const tempFiles = fs.readdirSync(tempPdfDir);
+    for (const file of tempFiles) {
+      if (file.startsWith(baseName)) {
+        fs.unlinkSync(path.join(tempPdfDir, file));
+      }
+    }
+    console.log(`[GeminiVision] ✓ Arquivos temporários limpos`);
+  } catch (cleanErr) {
+    console.warn(`[GeminiVision] ⚠️  Erro ao limpar arquivos temporários: ${cleanErr.message}`);
   }
 
   return { questions: allQuestions, errors, totalPages, quotaExceeded };
@@ -434,7 +545,31 @@ REGRAS CRÍTICAS:
 4. Preserve o texto EXATAMENTE como aparece - NÃO reescreva.
 5. Se houver gabarito visível, associe cada questão à sua resposta.
 6. Ignore cabeçalhos e rodapés.
-7. IMPORTANTE: Se uma questão possui gráfico, imagem, tabela ou figura importante para sua resolução, marque "tem_imagem": true.
+
+7. **DETECÇÃO DE IMAGENS - MUITO IMPORTANTE:**
+   - Se uma questão possui QUALQUER elemento visual (gráfico, tabela, diagrama, figura, mapa, foto, ilustração, desenho):
+     * Marque "tem_imagem": true
+     * Descreva em "descricao_imagem": tipo e conteúdo (ex: "gráfico de barras mostrando vendas", "triângulo retângulo ABC", "mapa político do Brasil")
+     * Indique em "posicao_imagem": onde está (ex: "acima do enunciado", "entre alternativas B e C", "final da questão", "início da questão")
+     * FORNEÇA "coordenadas_imagem" com posição aproximada em % da página:
+       {
+         "x": posição horizontal (0-100, 0=esquerda, 100=direita),
+         "y": posição vertical (0-100, 0=topo, 100=base),
+         "width": largura (0-100),
+         "height": altura (0-100)
+       }
+   
+   **EXEMPLOS DE ELEMENTOS VISUAIS QUE DEVEM SER MARCADOS:**
+   - Gráficos (barras, linhas, pizza, dispersão)
+   - Tabelas com dados
+   - Mapas (geográficos, conceituais, mentais)
+   - Diagramas (Venn, fluxo, árvore)
+   - Figuras geométricas (triângulos, círculos, polígonos)
+   - Fotos ou ilustrações
+   - Esquemas ou desenhos técnicos
+   - Fórmulas matemáticas complexas com símbolos especiais
+   - Circuitos elétricos
+   - Estruturas químicas
 
 FORMATO JSON:
 {
@@ -445,12 +580,17 @@ FORMATO JSON:
       "disciplina": "Disciplina",
       "enunciado": "Texto do enunciado",
       "tem_imagem": true,
+      "descricao_imagem": "gráfico de velocidade x tempo mostrando movimento uniformemente variado",
+      "posicao_imagem": "acima do enunciado, centralizado",
+      "coordenadas_imagem": {"x": 20, "y": 30, "width": 60, "height": 25},
       "alternativas": {"A": "...", "B": "...", "C": "...", "D": "...", "E": "..."},
       "resposta_correta": "A",
       "resolucao": ""
     }
   ]
-}`;
+}
+
+**ATENÇÃO:** Se NÃO houver imagem na questão, omita os campos tem_imagem, descricao_imagem, posicao_imagem e coordenadas_imagem.`;
 }
 
 function buildVisionPromptPageText(pageNum, totalPages, metadata = {}) {
@@ -567,7 +707,7 @@ async function uploadFileToGemini(genAI, filePath, mimeType) {
   }
 }
 
-async function generateWithModelFallback(genAI, contents) {
+async function generateWithModelFallback(genAI, contents, keyId = null) {
   let lastError;
 
   for (let i = 0; i < MODEL_FALLBACK.length; i++) {
@@ -582,28 +722,50 @@ async function generateWithModelFallback(genAI, contents) {
           generationConfig: GEMINI_VISION_CONFIG
         });
         console.log(`[GeminiVision] Sucesso com modelo: ${modelName}`);
+        
+        // Registra sucesso no key manager
+        if (keyId !== null) {
+          keyManager.recordSuccess(keyId);
+        }
+        
         return result;
       } catch (err) {
         console.error(`[GeminiVision] Falha com ${modelName} attempt ${attempt}:`, err?.message);
         lastError = err;
         const status = Number(err?.status);
 
-        if ((status === 429 || status === 503 || status === 400) && attempt < 3) {
+        // Rate limit (429) - registra e tenta próxima chave
+        if (status === 429) {
+          if (keyId !== null) {
+            keyManager.recordFailure(keyId, true);
+          }
+          throw err; // Propaga para tentar próxima chave
+        }
+
+        // Outros erros temporários
+        if ((status === 503 || status === 400) && attempt < 3) {
           const delay = err?.retryDelay || 10000;
-          console.warn(`[GeminiVision] Rate limit; aguardando ${delay}ms...`);
+          console.warn(`[GeminiVision] Erro temporário; aguardando ${delay}ms...`);
           await sleep(delay);
           continue;
         }
 
+        // Modelo não existe
         if (err?.message?.includes('not found') || err?.message?.includes('does not exist')) {
           console.warn(`[GeminiVision] Modelo ${modelName} não existe; tentando próximo...`);
           break;
         }
 
+        // Timeout
         if (attempt < 3 && err?.message?.includes('timeout')) {
           console.warn(`[GeminiVision] Timeout; retry...`);
           await sleep(5000);
           continue;
+        }
+
+        // Registra falha genérica
+        if (keyId !== null && attempt === 3) {
+          keyManager.recordFailure(keyId, false);
         }
 
         throw err;
@@ -629,35 +791,7 @@ export async function extractQuestionsFromPdfVision(filePath, metadata = {}, api
   console.log(`[GeminiVision] Processando PDF: ${path.basename(filePath)} (${(fileSize / 1024 / 1024).toFixed(2)}MB)`);
   console.log('[GeminiVision] Usando método: página por página (prioridade)');
 
-  const progressFile = path.join(__dirname, `../../data/progress_${fileId}.json`);
-
-  const saveProgress = (page, total, questions, status, error = null) => {
-    const progress = {
-      fileId,
-      fileName: path.basename(filePath),
-      page,
-      totalPages: total,
-      status,
-      questionsExtracted: questions,
-      error,
-      updatedAt: new Date().toISOString()
-    };
-    fs.writeFileSync(progressFile, JSON.stringify(progress, null, 2));
-    console.log(`[GeminiVision] Progresso: página ${page}/${total} - ${questions} questões - ${status}`);
-  };
-
-  saveProgress(0, 0, 0, 'started');
-
-  const pageResult = await processPdfPageByPage(filePath, metadata, apiKey, fileId, (page, total, questions) => {
-    saveProgress(page, total, questions.length, 'processing');
-    if (onProgress) onProgress(page, total, questions);
-  });
-
-  if (pageResult.quotaExceeded) {
-    saveProgress(pageResult.processedPages, pageResult.totalPages, pageResult.questions.length, 'quota_exceeded');
-  } else {
-    saveProgress(pageResult.totalPages, pageResult.totalPages, pageResult.questions.length, 'completed');
-  }
+  const pageResult = await processPdfPageByPage(filePath, metadata, apiKey, fileId, onProgress);
 
   return {
     questions: pageResult.questions,

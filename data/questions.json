@@ -12786,5 +12786,236 @@
       "errors": [],
       "warnings": []
     }
+  },
+  {
+    "id": "q_vision_1777903470379_0",
+    "fileId": "bffe0730-1d14-4ee6-aaae-d075d17d67d6",
+    "questao_idx": 1,
+    "numero_questao": 1,
+    "disciplina": "Matemática",
+    "assunto": "teste",
+    "subassunto": "teste",
+    "banca": "teste",
+    "ano": "2026",
+    "nivel": "Médio",
+    "enunciado": "Qual é o valor de x na equação de primeiro grau 3x - 12 = 0?",
+    "alternativas": {
+      "A": "2",
+      "B": "3",
+      "C": "4",
+      "D": "5",
+      "E": "6"
+    },
+    "resposta_correta": "C",
+    "resolucao": "",
+    "imagens": [],
+    "imagemUrl": null,
+    "pagina": 1,
+    "confidence": 0.95,
+    "status": "pending",
+    "createdAt": "2026-05-04T14:04:30.387Z",
+    "validation": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "id": "q_vision_1777903470379_1",
+    "fileId": "bffe0730-1d14-4ee6-aaae-d075d17d67d6",
+    "questao_idx": 2,
+    "numero_questao": 2,
+    "disciplina": "Matemática",
+    "assunto": "teste",
+    "subassunto": "teste",
+    "banca": "teste",
+    "ano": "2026",
+    "nivel": "Médio",
+    "enunciado": "Quais são as raízes da equação de segundo grau x² - x - 6 = 0?",
+    "alternativas": {
+      "A": "2 e 3",
+      "B": "3 e -2",
+      "C": "1 e 6",
+      "D": "-3 e 2",
+      "E": "0 e 6"
+    },
+    "resposta_correta": "B",
+    "resolucao": "",
+    "imagens": [],
+    "imagemUrl": null,
+    "pagina": 1,
+    "confidence": 0.95,
+    "status": "pending",
+    "createdAt": "2026-05-04T14:04:30.387Z",
+    "validation": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "id": "q_vision_1777903470379_2",
+    "fileId": "bffe0730-1d14-4ee6-aaae-d075d17d67d6",
+    "questao_idx": 3,
+    "numero_questao": 3,
+    "disciplina": "Matemática",
+    "assunto": "teste",
+    "subassunto": "teste",
+    "banca": "teste",
+    "ano": "2026",
+    "nivel": "Médio",
+    "enunciado": "Em um problema matemático, o dobro de um número desconhecido adicionado a 5 resulta em 25. Qual é esse número?",
+    "alternativas": {
+      "A": "5",
+      "B": "10",
+      "C": "15",
+      "D": "20",
+      "E": "25"
+    },
+    "resposta_correta": "B",
+    "resolucao": "",
+    "imagens": [],
+    "imagemUrl": null,
+    "pagina": 1,
+    "confidence": 0.95,
+    "status": "pending",
+    "createdAt": "2026-05-04T14:04:30.387Z",
+    "validation": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "id": "q_vision_1777903470379_3",
+    "fileId": "bffe0730-1d14-4ee6-aaae-d075d17d67d6",
+    "questao_idx": 4,
+    "numero_questao": 4,
+    "disciplina": "Matemática",
+    "assunto": "teste",
+    "subassunto": "teste",
+    "banca": "teste",
+    "ano": "2026",
+    "nivel": "Médio",
+    "enunciado": "Considere a equação x² + x + 1 = 0. Ao calcularmos o seu discriminante (delta), verificamos que ele resulta em um valor negativo (-3). O que isso significa matematicamente em relação às suas raízes?",
+    "alternativas": {
+      "A": "A equação não possui raízes reais.",
+      "B": "A equação possui duas raízes reais e diferentes.",
+      "C": "A equação possui duas raízes reais e iguais.",
+      "D": "A equação possui infinitas soluções.",
+      "E": "A equação possui apenas a raiz zero."
+    },
+    "resposta_correta": "A",
+    "resolucao": "",
+    "imagens": [],
+    "imagemUrl": null,
+    "pagina": 1,
+    "confidence": 0.95,
+    "status": "pending",
+    "createdAt": "2026-05-04T14:04:30.387Z",
+    "validation": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "id": "q_vision_1777903470379_4",
+    "fileId": "bffe0730-1d14-4ee6-aaae-d075d17d67d6",
+    "questao_idx": 5,
+    "numero_questao": 5,
+    "disciplina": "Matemática",
+    "assunto": "teste",
+    "subassunto": "teste",
+    "banca": "teste",
+    "ano": "2026",
+    "nivel": "Médio",
+    "enunciado": "Resolva a seguinte equação: 5(x + 2) = 3x + 20. O valor exato de x encontrado é:",
+    "alternativas": {
+      "A": "1",
+      "B": "2",
+      "C": "3",
+      "D": "4",
+      "E": "5"
+    },
+    "resposta_correta": "E",
+    "resolucao": "",
+    "imagens": [],
+    "imagemUrl": null,
+    "pagina": 1,
+    "confidence": 0.95,
+    "status": "pending",
+    "createdAt": "2026-05-04T14:04:30.387Z",
+    "validation": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "id": "q_vision_1777903638771_0",
+    "fileId": "c4b3b716-a063-4c96-aec4-909dde5981d7",
+    "questao_idx": 1,
+    "numero_questao": 1,
+    "disciplina": "Cultura Digital e Informática",
+    "assunto": "Teste",
+    "subassunto": "Teste",
+    "banca": "Teste",
+    "ano": "2026",
+    "nivel": "Difícil",
+    "enunciado": "O que define corretamente o conceito de \"Computação em Nuvem\" (Cloud Computing) na cultura digital moderna?",
+    "alternativas": {
+      "A": "O armazenamento de dados exclusivamente em discos rígidos locais na escola.",
+      "B": "A entrega de serviços de computação pela internet, incluindo servidores, armazenamento e bancos de dados.",
+      "C": "Um software de edição de planilhas que só funciona sem conexão com a internet.",
+      "D": "Uma rede local (LAN) restrita ao laboratório de informática.",
+      "E": "O processo físico de resfriamento dos servidores de uma grande empresa."
+    },
+    "resposta_correta": "B",
+    "resolucao": "",
+    "imagens": [],
+    "imagemUrl": null,
+    "pagina": 1,
+    "confidence": 0.95,
+    "status": "pending",
+    "createdAt": "2026-05-04T14:07:18.776Z",
+    "validation": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "id": "q_vision_1777903638771_1",
+    "fileId": "c4b3b716-a063-4c96-aec4-909dde5981d7",
+    "questao_idx": 2,
+    "numero_questao": 2,
+    "disciplina": "Cultura Digital e Informática",
+    "assunto": "Teste",
+    "subassunto": "Teste",
+    "banca": "Teste",
+    "ano": "2026",
+    "nivel": "Difícil",
+    "enunciado": "Qual das opções abaixo representa a função principal de um Sistema Operacional?",
+    "alternativas": {
+      "A": "Editar vídeos e imagens com alta resolução para redes sociais.",
+      "B": "Proteger o computador exclusivamente contra vírus e malwares externos.",
+      "C": "Gerenciar os recursos de hardware e software do computador, servindo como base para os outros programas.",
+      "D": "Navegar na internet em alta velocidade utilizando fibra óptica.",
+      "E": "Imprimir documentos e gerenciar a tinta da impressora de forma automática."
+    },
+    "resposta_correta": "C",
+    "resolucao": "",
+    "imagens": [],
+    "imagemUrl": null,
+    "pagina": 1,
+    "confidence": 0.95,
+    "status": "pending",
+    "createdAt": "2026-05-04T14:07:18.776Z",
+    "validation": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
   }
 ]

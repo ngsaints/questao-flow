@@ -26,37 +26,26 @@ const saveConfig = (data) => {
 };
 
 router.get('/', (req, res) => {
-  const config = getConfig();
-  const maskedKey = config.geminiApiKey
-    ? `${config.geminiApiKey.slice(0, 4)}${'*'.repeat(Math.max(0, config.geminiApiKey.length - 8))}${config.geminiApiKey.slice(-4)}`
-    : null;
-  res.json({
-    geminiConfigured: config.geminiConfigured,
-    geminiApiKey: maskedKey
+  res.status(410).json({
+    error: 'Esta rota está DEPRECATED',
+    message: 'Use /api/gemini-keys para gerenciar chaves API',
+    redirect: '/gemini-keys'
   });
 });
 
 router.post('/', (req, res) => {
-  const { geminiApiKey } = req.body;
-  const currentConfig = getConfig();
-  const newConfig = { ...currentConfig, geminiApiKey: geminiApiKey || null };
-  saveConfig(newConfig);
-  const maskedKey = geminiApiKey
-    ? `${geminiApiKey.slice(0, 4)}${'*'.repeat(Math.max(0, geminiApiKey.length - 8))}${geminiApiKey.slice(-4)}`
-    : null;
-  res.json({
-    success: true,
-    geminiConfigured: !!(geminiApiKey && geminiApiKey.trim()),
-    geminiApiKey: maskedKey
+  res.status(410).json({
+    error: 'Esta rota está DEPRECATED',
+    message: 'Use /api/gemini-keys para gerenciar chaves API',
+    redirect: '/gemini-keys'
   });
 });
 
 router.get('/status', (req, res) => {
-  const config = getConfig();
-  res.json({
-    geminiConfigured: config.geminiConfigured,
-    hasEnvVar: !!(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()),
-    source: config.geminiConfigured ? 'file' : (process.env.GEMINI_API_KEY ? 'env' : 'none')
+  res.status(410).json({
+    error: 'Esta rota está DEPRECATED',
+    message: 'Use /api/gemini-keys para gerenciar chaves API',
+    redirect: '/gemini-keys'
   });
 });
 

@@ -1,0 +1,23 @@
+{
+  "keys": [
+    {
+      "key": "AIzaSyA_SuaChaveAqui1111111111111111111",
+      "name": "Chave Principal",
+      "enabled": true,
+      "addedAt": "2026-05-03T15:00:00.000Z"
+    },
+    {
+      "key": "AIzaSyB_SuaChaveAqui2222222222222222222",
+      "name": "Chave Backup 1",
+      "enabled": true,
+      "addedAt": "2026-05-03T15:00:00.000Z"
+    },
+    {
+      "key": "AIzaSyC_SuaChaveAqui3333333333333333333",
+      "name": "Chave Backup 2",
+      "enabled": true,
+      "addedAt": "2026-05-03T15:00:00.000Z"
+    }
+  ],
+  "lastUpdated": "2026-05-03T15:00:00.000Z"
+}

@@ -2,61 +2,109 @@
 
 ## Visão Geral
 
-O **Gemini** é utilizado para **parsing inteligente** das questões, não para OCR. Enquanto Tesseract/pdfjs extraem o texto bruto, o Gemini interpreta e estrutura em JSON.
+O **Gemini Vision** é utilizado como **método principal de OCR e parsing**, processando diretamente PDFs e imagens para extrair questões estruturadas. O Tesseract.js serve apenas como fallback quando o Gemini não está configurado ou falha.
 
-## Fluxo Completo
+## Fluxo Completo (ATUALIZADO)
 
+### Fluxo Principal (Gemini Vision - PRIORIDADE)
 ```
-Upload → OCR/Extração (Tesseract/pdfjs) → Texto bruto → Gemini API → Questões JSON
+Upload → Gemini Vision API → Questões JSON estruturadas
+```
+
+### Fluxo Fallback (Tesseract - apenas se Gemini falhar)
+```
+Upload → OCR/Extração (Tesseract/pdfjs) → Texto bruto → Gemini Text API → Questões JSON
 ```
 
 ## Onde o Gemini Entra
 
-1. **Parsing inteligente** - Substitui regex/heurísticas por LLM que entende contexto
-2. **Questões ambíguas** - Textos mal formatados, tabelas, layouts não convencionais
-3. **Geração de resolução** - Quando não existe resolução no texto, o Gemini pode gerar
-4. **Validação semântica** - Verifica se alternativas make sense
-5. **Enriquecimento** - Adiciona tags, nível de dificuldade, etc.
+1. **OCR + Parsing integrado (Vision)** - Processa imagens e PDFs diretamente, extraindo questões completas
+2. **Questões com imagens** - Identifica e marca questões que contêm gráficos, tabelas ou figuras importantes
+3. **Processamento página por página** - Extrai questões de cada página individualmente para melhor precisão
+4. **Parsing inteligente** - Entende contexto, formatação e estrutura das questões
+5. **Validação semântica** - Verifica se alternativas fazem sentido
+6. **Enriquecimento** - Adiciona tags, nível de dificuldade, etc.
 
-## Divisão de Responsabilidades
+## Divisão de Responsabilidades (ATUALIZADA)
 
-| Etapa | Tecnologia | Função |
-|-------|------------|--------|
-| OCR | Tesseract.js / pdfjs-dist | Extrai texto de imagens/PDFs |
-| Parsing | Gemini API | Interpreta texto e estrutura em JSON |
+| Etapa | Tecnologia | Função | Prioridade |
+|-------|------------|--------|------------|
+| OCR + Parsing | **Gemini Vision API** | Extrai e estrutura questões diretamente de PDFs/imagens | **1ª (Principal)** |
+| OCR Fallback | Tesseract.js / pdfjs-dist | Extrai texto quando Gemini não está disponível | 2ª (Backup) |
+| Parsing Fallback | Gemini Text API ou Regex | Interpreta texto bruto quando Vision falha | 3ª (Último recurso) |
 
-## Exemplo de Prompt Gemini
+## Exemplo de Uso da API
+
+### Processamento Padrão (Gemini Vision - Recomendado)
+```javascript
+// Gemini Vision é usado automaticamente se GEMINI_API_KEY estiver configurada
+POST /api/process/:fileId
+{
+  "metadata": {
+    "disciplina": "Matemática",
+    "assunto": "Álgebra",
+    "banca": "ENEM",
+    "ano": 2024
+  }
+}
+```
+
+### Forçar Tesseract (OCR tradicional)
+```javascript
+// Usa Tesseract mesmo com Gemini configurado
+POST /api/process/:fileId
+{
+  "metadata": { ... },
+  "useTesseract": true
+}
+```
+
+### Forçar Gemini Vision
+```javascript
+// Garante uso do Vision (retorna erro se não configurado)
+POST /api/process/:fileId
+{
+  "metadata": { ... },
+  "useVision": true
+}
+```
+
+## Exemplo de Prompt Gemini Vision
+
+O sistema envia cada página do PDF como imagem para o Gemini com o seguinte prompt:
 
 ```
-Analise o texto e extraia todas as questões de múltipla escolha.
+Você é um extrator de dados hiper-preciso de provas de concurso. Analise esta imagem de uma página de prova e extraia TODAS as questões encontradas.
 
-Texto:
-{todo_texto_extraido_do_arquivo}
+PÁGINA 1 de 10
+Disciplina principal: Matemática
+Ano: 2024
+Banca: ENEM
 
-Retorne APENAS JSON válido neste formato:
+REGRAS CRÍTICAS:
+1. Extraia TODAS as questões visíveis nesta página, SEM PULAR NENHUMA.
+2. Questões podem começar com: "1.", "1)", "Q1.", "Questão 1", etc.
+3. Alternativas: A, B, C, D, E (pode ser "A)", "A.", "A-")
+4. Preserve o texto EXATAMENTE como aparece - NÃO reescreva.
+5. Se houver gabarito visível, associe cada questão à sua resposta.
+6. Ignore cabeçalhos e rodapés.
+7. IMPORTANTE: Se uma questão possui gráfico, imagem, tabela ou figura importante para sua resolução, marque "tem_imagem": true.
+
+FORMATO JSON:
 {
-  "questoes": [
+  "questions": [
     {
-      "enunciado": "pergunta completa",
-      "alternativas": {
-        "A": "primeira opção",
-        "B": "segunda opção",
-        "C": "terceira opção",
-        "D": "quarta opção",
-        "E": "quinta opção"
-      },
-      "resposta_correta": "A|B|C|D|E",
-      "resolucao": "explicação da resposta (se disponível no texto, caso contrário null)"
+      "questao_idx": 1,
+      "numero_questao": 1,
+      "disciplina": "Matemática",
+      "enunciado": "Texto do enunciado",
+      "tem_imagem": true,
+      "alternativas": {"A": "...", "B": "...", "C": "...", "D": "...", "E": "..."},
+      "resposta_correta": "A",
+      "resolucao": ""
     }
   ]
 }
-
-Regras:
-- Ignore textos que não sejam questões de múltipla escolha
-- Mantenha o enunciado completo e fiel ao original
--preserve formatação matemática se houver
-- resposta_correta deve ser apenas uma letra (A, B, C, D ou E)
-- Se não houver resolução no texto, use null
 ```
 
 ## Configuração

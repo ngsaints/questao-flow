@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
-import { CheckCircle, XCircle, ChevronDown, ChevronUp, Edit2, Save, AlertTriangle, Download } from 'lucide-react'
+import { CheckCircle, XCircle, ChevronDown, ChevronUp, Edit2, Save, AlertTriangle, Download, Image } from 'lucide-react'
 
 const FILE_ACCORDION_STORAGE_KEY = 'results.fileAccordionState'
 
@@ -244,9 +244,27 @@ export default function Results() {
                       >
                         <div className="question-number">{index + 1}</div>
                         <div className="question-content">
-                          <div style={{ fontWeight: 500, marginBottom: '4px' }}>
-                            {question.enunciado?.substring(0, 80)}
-                            {question.enunciado?.length > 80 ? '...' : ''}
+                          <div style={{ fontWeight: 500, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <span>
+                              {question.enunciado?.substring(0, 80)}
+                              {question.enunciado?.length > 80 ? '...' : ''}
+                            </span>
+                            {question.imagemUrl && (
+                              <span style={{ 
+                                display: 'inline-flex', 
+                                alignItems: 'center', 
+                                gap: '4px',
+                                padding: '2px 8px',
+                                background: 'var(--warning, #ffc107)',
+                                color: '#000',
+                                borderRadius: '4px',
+                                fontSize: '0.75rem',
+                                fontWeight: 600
+                              }}>
+                                <Image size={12} />
+                                IMG
+                              </span>
+                            )}
                           </div>
                           <div className="question-meta">
                             {question.disciplina && (
@@ -331,6 +349,96 @@ export default function Results() {
                               <strong>Enunciado:</strong><br />
                               {question.enunciado}
                             </div>
+
+                            {question.imagemUrl && (
+                              <div style={{ marginTop: '16px', marginBottom: '16px' }}>
+                                <div style={{ 
+                                  padding: '12px', 
+                                  background: 'var(--bg-secondary, rgba(0,0,0,0.2))',
+                                  borderRadius: '8px',
+                                  border: '1px solid var(--border)'
+                                }}>
+                                  <div style={{ 
+                                    display: 'flex', 
+                                    alignItems: 'center', 
+                                    gap: '8px',
+                                    marginBottom: '8px',
+                                    fontSize: '0.875rem',
+                                    color: 'var(--text-secondary)'
+                                  }}>
+                                    <AlertTriangle size={16} color="var(--warning)" />
+                                    <span>
+                                      Esta questão contém imagem/gráfico/tabela
+                                      {question.descricao_imagem && `: ${question.descricao_imagem}`}
+                                    </span>
+                                  </div>
+                                  {question.posicao_imagem && (
+                                    <div style={{ 
+                                      fontSize: '0.75rem',
+                                      color: 'var(--text-secondary)',
+                                      marginBottom: '8px',
+                                      fontStyle: 'italic'
+                                    }}>
+                                      📍 Posição: {question.posicao_imagem}
+                                    </div>
+                                  )}
+                                  <img 
+                                    src={question.imagemUrl} 
+                                    alt={question.descricao_imagem || `Imagem da questão ${index + 1}`}
+                                    style={{ 
+                                      maxWidth: '100%', 
+                                      height: 'auto',
+                                      borderRadius: '4px',
+                                      border: '1px solid var(--border)',
+                                      cursor: 'pointer'
+                                    }}
+                                    onClick={(e) => {
+                                      // Abre imagem em nova aba ao clicar
+                                      window.open(question.imagemUrl, '_blank')
+                                    }}
+                                    onError={(e) => {
+                                      e.target.style.display = 'none'
+                                      e.target.nextElementSibling.style.display = 'block'
+                                    }}
+                                  />
+                                  <div style={{ 
+                                    display: 'none', 
+                                    padding: '12px',
+                                    textAlign: 'center',
+                                    color: 'var(--text-secondary)',
+                                    fontSize: '0.875rem'
+                                  }}>
+                                    ⚠️ Imagem não disponível
+                                  </div>
+                                  {question.imagemUrl_completa && (
+                                    <div style={{ 
+                                      marginTop: '8px',
+                                      fontSize: '0.75rem',
+                                      color: 'var(--text-secondary)'
+                                    }}>
+                                      <a 
+                                        href={question.imagemUrl_completa} 
+                                        target="_blank" 
+                                        rel="noopener noreferrer"
+                                        style={{ color: 'var(--primary)', textDecoration: 'underline' }}
+                                      >
+                                        Ver página completa
+                                      </a>
+                                    </div>
+                                  )}
+                                  {question.pagina && (
+                                    <div style={{ 
+                                      marginTop: '8px',
+                                      fontSize: '0.75rem',
+                                      color: 'var(--text-secondary)',
+                                      textAlign: 'center'
+                                    }}>
+                                      Página {question.pagina} do PDF original
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            )}
 
                             <div className="alternatives-grid">
                               {['A', 'B', 'C', 'D', 'E'].map(alt => {

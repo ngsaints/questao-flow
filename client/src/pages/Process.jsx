@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { FileQuestion, Play, Loader, CheckCircle, AlertCircle } from 'lucide-react'
+import ProcessingProgress from '../components/ProcessingProgress'
 
 const DISCIPLINAS = [
   'Língua Portuguesa',
@@ -55,6 +56,9 @@ export default function Process() {
   const [useVision, setUseVision] = useState(true)
   const [lastProcessResult, setLastProcessResult] = useState(null)
   const [reprocessTarget, setReprocessTarget] = useState(null)
+  const [showProgress, setShowProgress] = useState(false)
+  const [progressFileId, setProgressFileId] = useState(null)
+  const [progressFileName, setProgressFileName] = useState(null)
 
   const { data: pendingFiles = [], isLoading } = useQuery({
     queryKey: ['pending-files'],
@@ -125,6 +129,9 @@ export default function Process() {
     if (!selectedFile) return
     setProcessingId(selectedFile.id)
     setLastProcessResult(null)
+    setShowProgress(true)
+    setProgressFileId(selectedFile.id)
+    setProgressFileName(selectedFile.originalName)
     processMutation.mutate({
       fileId: selectedFile.id,
       metadata,
@@ -134,8 +141,24 @@ export default function Process() {
     })
   }
 
+  const handleProgressComplete = (progressData) => {
+    setShowProgress(false)
+    setProcessingId(null)
+    // Aguarda um pouco para garantir que o backend salvou tudo
+    setTimeout(() => {
+      queryClient.invalidateQueries({ queryKey: ['files'] })
+      queryClient.invalidateQueries({ queryKey: ['pending-files'] })
+      queryClient.invalidateQueries({ queryKey: ['reprocessable-files'] })
+      queryClient.invalidateQueries({ queryKey: ['metrics'] })
+      queryClient.invalidateQueries({ queryKey: ['questions'] })
+    }, 1000)
+  }
+
   const handleReprocess = (fileId, meta, originalName) => {
     if (!fileId) return
+    setShowProgress(true)
+    setProgressFileId(fileId)
+    setProgressFileName(originalName)
     reprocessMutation.mutate({ fileId, metadata: meta, skipGemini, useVision, originalName })
   }
 
@@ -321,6 +344,14 @@ export default function Process() {
               <AlertCircle size={20} />
               <span>{processMutation.error.message}</span>
             </div>
+          )}
+
+          {showProgress && progressFileId && (
+            <ProcessingProgress
+              fileId={progressFileId}
+              fileName={progressFileName}
+              onComplete={handleProgressComplete}
+            />
           )}
         </div>
       )}

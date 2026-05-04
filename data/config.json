@@ -1,4 +1,4 @@
 {
-  "geminiApiKey": "AIzaSyA_SkQgEHNr_yur5CtTiftP_SSH4aisAJM",
-  "geminiConfigured": true
+  "note": "Este arquivo está DEPRECATED. Use a interface web em /gemini-keys para gerenciar API keys.",
+  "geminiConfigured": false
 }

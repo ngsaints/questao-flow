@@ -4,7 +4,8 @@
   "page": 2,
   "totalPages": 2,
   "status": "completed",
-  "questionsExtracted": 0,
+  "questionsExtracted": 5,
+  "availableKeys": 1,
   "error": null,
-  "updatedAt": "2026-04-30T17:41:21.037Z"
+  "updatedAt": "2026-05-04T14:04:30.378Z"
 }

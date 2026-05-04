@@ -771,8 +771,23 @@ router.post('/:fileId/reprocess', async (req, res) => {
   }
 
   const file = lockResult.file;
-  const useVision = req.body?.useVision === true;
-  console.log('[Process Reprocess] Inicio', { fileId, skipGemini, useVision, geminiApiKeyMasked: getMaskedGeminiKey() });
+  
+  // PRIORIDADE: Gemini Vision por padrão se API key estiver configurada
+  const geminiKey = getGeminiApiKey();
+  const forceVision = req.body?.useVision === true;
+  const forceTesseract = req.body?.useTesseract === true;
+  
+  // Usa Vision por padrão se tiver API key, a menos que force Tesseract
+  const useVision = forceTesseract ? false : (forceVision || !!geminiKey);
+  
+  console.log('[Process Reprocess] Inicio', { 
+    fileId, 
+    skipGemini, 
+    useVision, 
+    forceTesseract,
+    geminiConfigured: !!geminiKey,
+    geminiApiKeyMasked: getMaskedGeminiKey() 
+  });
 
   try {
     let extractedText = '';
@@ -832,11 +847,20 @@ router.post('/:fileId', async (req, res) => {
     return res.status(404).json({ error: 'File not found' });
   }
 
-  const useVision = req.body?.useVision === true;
+  // PRIORIDADE: Gemini Vision por padrão se API key estiver configurada
+  const geminiKey = getGeminiApiKey();
+  const forceVision = req.body?.useVision === true;
+  const forceTesseract = req.body?.useTesseract === true;
+  
+  // Usa Vision por padrão se tiver API key, a menos que force Tesseract
+  const useVision = forceTesseract ? false : (forceVision || !!geminiKey);
+  
   console.log('[Process Route] Inicio processamento', {
     fileId,
     skipGemini: req.body?.skipGemini === true,
     useVision,
+    forceTesseract,
+    geminiConfigured: !!geminiKey,
     geminiApiKeyMasked: getMaskedGeminiKey()
   });
 

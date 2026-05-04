@@ -12,6 +12,7 @@ import processRoutes from './routes/process.js';
 import questionsRoutes from './routes/questions.js';
 import metricsRoutes from './routes/metrics.js';
 import configRoutes from './routes/config.js';
+import geminiKeysRoutes from './routes/gemini-keys.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -70,6 +71,7 @@ app.use('/api/process', processRoutes);
 app.use('/api/questions', questionsRoutes);
 app.use('/api/metrics', metricsRoutes);
 app.use('/api/config', configRoutes);
+app.use('/api/gemini-keys', geminiKeysRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });

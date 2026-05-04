@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+client/node_modules/
+
+# Environment
+.env
+.env.local
+
+# Database
+data/questao-flow.db
+data/questao-flow.db-shm
+data/questao-flow.db-wal
+
+# Uploads
+uploads/*.pdf
+uploads/images/*.png
+
+# Logs
+logs/*.log
+
+# Build
+client/dist/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Temporary files
+data/progress_*.json
+data/gemini-keys.json

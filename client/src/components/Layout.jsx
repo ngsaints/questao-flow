@@ -8,7 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   HelpCircle,
-  Settings
+  Key
 } from 'lucide-react'
 import { useState } from 'react'
 import './Layout.css'
@@ -19,7 +19,7 @@ const navItems = [
   { path: '/process', icon: FileStack, label: 'Processar' },
   { path: '/results', icon: CheckCircle, label: 'Resultados' },
   { path: '/history', icon: History, label: 'Histórico' },
-  { path: '/settings', icon: Settings, label: 'Configurações' }
+  { path: '/gemini-keys', icon: Key, label: 'Chaves Gemini' }
 ]
 
 export default function Layout() {
